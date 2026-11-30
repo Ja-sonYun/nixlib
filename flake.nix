@@ -24,15 +24,7 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
       commandFactory = import ./command;
       toolFactory = import ./tool;
-      serviceModules =
-        _:
-        let
-          serviceFactory = import ./service;
-          service = serviceFactory { inherit toolFactory; };
-        in
-        {
-          imports = builtins.attrValues service;
-        };
+      serviceModules = import ./service;
       packageFactory = import ./pkg;
       overlays = import ./overlay {
         inherit commandFactory packageFactory toolFactory;

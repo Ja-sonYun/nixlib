@@ -1,25 +1,14 @@
-{ toolFactory }:
-
+{ lib, pkgs, ... }:
 let
   pathTool = import ../tool/path.nix { };
-  wrapService =
-    service:
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }@args:
-    let
-      tool = toolFactory args;
-    in
-    service (args // { inherit tool; });
-
-  service = pathTool.mapSubdirsWithFile {
+  services = pathTool.mapSubdirsWithFile {
     dir = ./.;
     fileName = "default.nix";
     missingMessage = name: "service ${name} is missing default.nix";
-    value = _: path: wrapService (import path);
+    value = _: path: path;
   };
 in
-service
+{
+  imports = builtins.attrValues services;
+  config._module.args.nixlibSecretHelpers = import ../tool/secret { inherit lib pkgs; };
+}
