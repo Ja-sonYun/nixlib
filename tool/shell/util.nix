@@ -15,9 +15,6 @@ let
     else
       throw "A secret value must contain only a string _secret path.";
 
-  environmentValue =
-    value: if tool.secret.isSecret value then secretValue { mode = "empty"; } value else toString value;
-
   shellExportsWith =
     {
       mode ? "empty",
@@ -57,7 +54,9 @@ in
     Invalid _secret forms are rejected. The result is not shell-quoted; use
     shellExports when emitting export commands.
   */
-  inherit environmentValue shellExportsWith;
+  environmentValue =
+    value: if tool.secret.isSecret value then secretValue { mode = "empty"; } value else toString value;
+  inherit shellExportsWith;
 
   /**
     Generate shell exports for literal values and runtime _secret file reads.

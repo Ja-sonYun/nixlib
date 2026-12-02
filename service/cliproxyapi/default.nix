@@ -11,21 +11,6 @@ with lib;
 
 let
   cfg = config.services.cliproxyapi;
-
-  yamlFormat = pkgs.formats.yaml { };
-
-  settings = recursiveUpdate {
-    host = "127.0.0.1";
-    port = 8317;
-    auth-dir = "/var/lib/cliproxyapi/auth";
-    logging-to-file = false;
-    remote-management = {
-      allow-remote = false;
-      disable-control-panel = true;
-    };
-  } cfg.settings;
-
-  runtimeConfigFile = "/run/cliproxyapi/config.yaml";
 in
 {
   disabledModules = [ "services/misc/cliproxyapi.nix" ];
@@ -40,7 +25,7 @@ in
     };
 
     settings = mkOption {
-      inherit (yamlFormat) type;
+      inherit (pkgs.formats.yaml { }) type;
       default = { };
       example = literalExpression ''
         {
@@ -83,7 +68,16 @@ in
 
   config = mkIf cfg.enable (
     let
-      agenixDependencies = nixlibSecretHelpers.agenixDependencies settings { inherit config options; };
+      settings = recursiveUpdate {
+        host = "127.0.0.1";
+        port = 8317;
+        auth-dir = "/var/lib/cliproxyapi/auth";
+        logging-to-file = false;
+        remote-management = {
+          allow-remote = false;
+          disable-control-panel = true;
+        };
+      } cfg.settings;
     in
     {
       assertions = [
@@ -97,6 +91,8 @@ in
 
       systemd.services.cliproxyapi =
         let
+          runtimeConfigFile = "/run/cliproxyapi/config.yaml";
+          agenixDependencies = nixlibSecretHelpers.agenixDependencies settings { inherit config options; };
           commandArgs = cfg.extraArgs ++ [
             "--config"
             runtimeConfigFile

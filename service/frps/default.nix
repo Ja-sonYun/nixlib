@@ -11,10 +11,6 @@ with lib;
 
 let
   cfg = config.services.frps;
-
-  tomlFormat = pkgs.formats.toml { };
-
-  runtimeConfigFile = "/run/frps/config.toml";
 in
 {
   options.services.frps = {
@@ -23,7 +19,7 @@ in
     package = mkPackageOption pkgs "frp" { };
 
     settings = mkOption {
-      inherit (tomlFormat) type;
+      inherit (pkgs.formats.toml { }) type;
       default = { };
       example = literalExpression ''
         {
@@ -63,18 +59,8 @@ in
 
   config = mkIf cfg.enable (
     let
-      agenixDependencies = nixlibSecretHelpers.agenixDependencies cfg.settings {
-        inherit config options;
-      };
-
       bindPort = cfg.settings.bindPort or null;
       hasBindPort = builtins.isInt bindPort;
-      allowPorts = cfg.settings.allowPorts or [ ];
-      singleAllowPorts = map (port: port.single) (filter (port: port ? single) allowPorts);
-      allowedPortRanges = map (port: {
-        from = port.start;
-        to = port.end;
-      }) (filter (port: !(port ? single)) allowPorts);
     in
     {
       assertions = [
@@ -88,13 +74,26 @@ in
         }
       ];
 
-      networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall (
-        (optional hasBindPort bindPort) ++ singleAllowPorts
-      );
-      networking.firewall.allowedTCPPortRanges = mkIf cfg.openFirewall allowedPortRanges;
+      networking.firewall =
+        let
+          allowPorts = cfg.settings.allowPorts or [ ];
+          singleAllowPorts = map (port: port.single) (filter (port: port ? single) allowPorts);
+          allowedPortRanges = map (port: {
+            from = port.start;
+            to = port.end;
+          }) (filter (port: !(port ? single)) allowPorts);
+        in
+        {
+          allowedTCPPorts = mkIf cfg.openFirewall ((optional hasBindPort bindPort) ++ singleAllowPorts);
+          allowedTCPPortRanges = mkIf cfg.openFirewall allowedPortRanges;
+        };
 
       systemd.services.frps =
         let
+          runtimeConfigFile = "/run/frps/config.toml";
+          agenixDependencies = nixlibSecretHelpers.agenixDependencies cfg.settings {
+            inherit config options;
+          };
           commandArgs = [
             "--strict_config"
             "-c"
